@@ -11,7 +11,12 @@
 
 ## 当前阶段
 
-当前版本完成了基础服务骨架，后续会逐步补全 OCR、PDF 解析和结构化提取。
+当前版本已支持：
+
+- 图片发票 OCR（基于 RapidOCR + OpenCV 预处理）
+- PDF 发票文本提取（基于 pypdf）
+- 规则化字段抽取（发票代码、号码、日期、金额等）
+- AI 校验接口占位（可选开启）
 
 ## 目录结构
 
@@ -20,6 +25,8 @@ app/
   api/
   core/
   models/
+  services/
+  utils/
 sample/
 ```
 
@@ -30,4 +37,20 @@ sample/
 
 ```bash
 uvicorn app.main:app --reload
+```
+
+## 发票解析接口
+
+- 路径：`POST /api/v1/invoice/parse`
+- 参数：
+  - `file`：发票文件（PDF / JPG / PNG 等）
+  - `use_ai`：是否启用 AI 校验（默认 `false`）
+
+示例：
+
+```bash
+curl -X POST "http://127.0.0.1:8000/api/v1/invoice/parse?use_ai=false" \
+  -H "accept: application/json" \
+  -H "Content-Type: multipart/form-data" \
+  -F "file=@sample/发票.jpg"
 ```
