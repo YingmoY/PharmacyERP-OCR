@@ -21,6 +21,7 @@ ai_validator_service = AIModelValidatorService(
     enabled=settings.AI_MODEL_ENABLED,
     endpoint=settings.AI_MODEL_ENDPOINT,
     api_key=settings.AI_MODEL_API_KEY,
+    model=settings.AI_MODEL_NAME,
 )
 
 IMAGE_SUFFIX = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
