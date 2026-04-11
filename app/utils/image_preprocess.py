@@ -66,7 +66,8 @@ def _remove_stamp_color(image: np.ndarray) -> np.ndarray:
 def preprocess_invoice_image(image_bytes: bytes) -> np.ndarray:
     """对发票图片进行多阶段视觉预处理，提升 OCR 识别稳定性。
 
-    流程：解码 → 放大 → 去印章 → 灰度 → 矫正 → CLAHE → 去噪 → 二值化 → 形态学。
+    流程：解码 → 放大 → 去印章 → 灰度 → 矫正 → CLAHE → 去噪。
+    RapidOCR 内部自带二值化，输入灰度图效果最佳，不做外部二值化。
     """
     image = _decode_image(image_bytes)
     # 1) 小图等比放大
@@ -79,18 +80,6 @@ def preprocess_invoice_image(image_bytes: bytes) -> np.ndarray:
     gray = _deskew(gray)
     # 5) CLAHE 增强对比度
     gray = _enhance_contrast(gray)
-    # 6) 双边滤波降噪同时保留边缘
-    denoised = cv2.bilateralFilter(gray, d=9, sigmaColor=75, sigmaSpace=75)
-    # 7) 自适应阈值二值化
-    binary = cv2.adaptiveThreshold(
-        denoised,
-        maxValue=255,
-        adaptiveMethod=cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-        thresholdType=cv2.THRESH_BINARY,
-        blockSize=35,
-        C=11,
-    )
-    # 8) 形态学闭操作修复断裂笔画
-    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (2, 2))
-    binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel)
-    return binary
+    # 6) 轻度高斯去噪，保留文字细节
+    denoised = cv2.GaussianBlur(gray, (3, 3), 0)
+    return denoised
