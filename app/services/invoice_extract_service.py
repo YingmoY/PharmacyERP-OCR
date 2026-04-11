@@ -187,10 +187,15 @@ class InvoiceFieldExtractService:
             r"(\d+(?:\.\d+)?)"
         )
         self.item_pattern_simple = re.compile(
-            r"\*(.+?)\*(.+?)\s+.*?"
-            r"(\d+(?:\.\d{1,2})?)\s+"
-            r"(\d+(?:\.\d+)?%?)\s+"
-            r"(\d+(?:\.\d{1,2})?)"
+            r"\*(.+?)\*(.+?)\s+"
+            r"(\d+(?:\.\d+)?%)"   # 税率（必须带%）
+            r".*?"
+            r"(\d+(?:\.\d{1,2})?)\s*"  # 金额
+            r"(\d+(?:\.\d{1,2})?)"  # 税额
+        )
+        # 最宽松的明细匹配：仅提取分类和名称
+        self.item_pattern_loose = re.compile(
+            r"\*(.+?)\*(.+?)(?:\s|$)"
         )
 
     def extract_fields(self, raw_text: str) -> dict[str, str | list]:
@@ -208,10 +213,12 @@ class InvoiceFieldExtractService:
                 fields["invoice_title"] = m.group(0).strip()
                 break
         if "invoice_title" not in fields:
-            if "普通发票" in clean or "普通" in clean and "发票" in clean:
+            if re.search(r"普通发票|普[^\u4e00-\u9fa5]*发票", clean) or "普通" in clean and "发票" in clean:
                 fields["invoice_title"] = "电子发票(普通发票)"
             elif "专用发票" in clean:
                 fields["invoice_title"] = "增值税专用发票"
+            elif re.search(r"电子发.{0,4}发票|发票", clean):
+                fields["invoice_title"] = "发票"
 
         # 发票基本信息
         fields.update(self._match_first(self.number_patterns, original, clean, "invoice_number"))
@@ -362,8 +369,13 @@ class InvoiceFieldExtractService:
             for m in self.item_pattern_simple.finditer(clean):
                 items.append({
                     "category": m.group(1).strip(), "name": m.group(2).strip(),
-                    "amount": m.group(3).strip(), "tax_rate": m.group(4).strip(),
+                    "tax_rate": m.group(3).strip(), "amount": m.group(4).strip(),
                     "tax_amount": m.group(5).strip(),
+                })
+        if not items:
+            for m in self.item_pattern_loose.finditer(clean):
+                items.append({
+                    "category": m.group(1).strip(), "name": m.group(2).strip(),
                 })
         return items
 
